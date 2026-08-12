@@ -1,0 +1,143 @@
+FASE 0 — Preparación (antes de escribir código)
+
+1. Definir el alcance exacto del MVP por escrito
+Anotá qué entra y qué no entra en la v1 (usá lo que ya charlamos: 2-3 templates de página, chat IA sin RAG al principio, reservas, sin page builder libre). Esto evita que el scope crezca solo mientras programás.
+
+2. Conseguir 1-2 clientes piloto (aunque sea de palabra)
+Antes de programar mucho, hablá con 1 o 2 PyMEs reales que estarían dispuestas a probarlo gratis o con descuento a cambio de feedback. Vas a diseñar mejor el producto sabiendo para quién es.
+
+3. Setup del entorno
+Instalar Node, Docker, VS Code, Claude Code, crear cuenta en GitHub, Vercel, Supabase, Anthropic, Resend. Crear el repo vacío con README inicial.
+
+FASE 1 — Esqueleto del proyecto
+
+4. Crear el proyecto Next.js + TypeScript + Tailwind
+Estructura base según lo que definiste en el documento (app/, components/, lib/, services/, etc.).
+
+5. Escribir el CLAUDE.md inicial
+Con la descripción del proyecto, stack, reglas de seguridad, multi-tenancy y reglas para Claude Code que ya definiste. Este archivo se va a ir actualizando en cada fase.
+
+6. Levantar PostgreSQL con Docker
+docker-compose.yml con el contenedor de Postgres. Verificar que levanta y que te podés conectar.
+
+7. Configurar Prisma y hacer el primer schema
+Modelos base: Company, User, Customer. Primera migración. Esto valida que toda la cadena (Docker → Postgres → Prisma) funciona antes de construir nada más.
+
+FASE 2 — Autenticación y multi-tenancy
+
+8. Implementar autenticación (Supabase Auth o Auth.js)
+Login, registro, sesión. Sin roles todavía, solo que un usuario pueda entrar.
+
+9. Implementar el modelo de roles y permisos
+SUPER_ADMIN, ADMIN, MANAGER, etc. Middleware o helper que verifique rol antes de cada acción sensible.
+
+10. Implementar el filtro por company_id en todas las queries
+Esta es la pieza más importante de seguridad del proyecto. Conviene armar un helper central (ej. un wrapper de Prisma o un middleware) que fuerce el filtro por empresa, en vez de confiar en que cada developer se acuerde de ponerlo a mano.
+
+11. Testear multi-tenancy con datos de prueba
+Crear 2 empresas falsas y verificar manualmente (o con un test automatizado) que una no puede ver datos de la otra.
+
+FASE 3 — Panel administrativo básico
+
+12. Dashboard vacío con navegación
+Layout del panel, menú lateral, rutas protegidas por rol.
+
+13. CRUD de Clientes (Customer)
+Crear, editar, eliminar, listar, buscar.
+
+14. CRUD de Productos y Servicios
+Con precio, stock, descripción, imágenes (usando Supabase Storage).
+
+FASE 4 — Página pública de la empresa
+
+15. Elegir/armar 2-3 templates de landing
+En vez de un builder libre: templates con secciones editables (hero, sobre nosotros, productos, contacto).
+
+16. Conectar el template a los datos reales de la empresa
+Que la página muestre los productos/servicios cargados en el panel, filtrados por company_id.
+
+17. Formulario de contacto funcional
+Que guarde el lead y dispare un email vía Resend.
+
+FASE 5 — Reservas
+
+18. Modelo de disponibilidad y reservas
+Servicios con duración, horarios disponibles, estados (PENDING, CONFIRMED, etc.)
+
+19. Flujo de reserva desde la página pública
+Cliente elige servicio, fecha, horario, confirma.
+
+20. Gestión de reservas desde el panel
+Admin puede ver, confirmar, cancelar, reprogramar.
+
+21. Emails automáticos de reservas
+Confirmación, cancelación, reprogramación vía Resend.
+
+FASE 6 — IA modo simple (sin RAG todavía)
+
+22. Armar lib/ai/ con el cliente de Anthropic centralizado
+Un solo punto de entrada para todas las llamadas a la IA, como definiste.
+
+23. Chat básico en la página pública
+Sin tools, sin RAG: el system prompt incluye directamente la info de productos/servicios de esa empresa (para catálogos chicos esto funciona perfecto y es rápido de armar).
+
+24. Probarlo con los clientes piloto
+Validar que responde bien antes de invertir en RAG y tool calling.
+
+FASE 7 — Tool calling
+
+25. Definir las primeras tools (getProduct, searchProducts, getPrice, checkAvailability)
+Cada una valida auth, company_id y permisos antes de tocar la DB.
+
+26. Conectar el chat a las tools
+Reemplaza el "system prompt con todo adentro" por consultas reales en tiempo real — así el precio/stock nunca queda desactualizado.
+
+27. Implementar createBooking() como tool
+Que el cliente pueda reservar directamente charlando con la IA.
+
+FASE 8 — Human in the loop
+
+28. Modelo de Approval
+Acciones sensibles (cancelar, cambiar precio, dar descuento) generan una propuesta en vez de ejecutarse directo.
+
+29. Pantalla de aprobaciones en el panel
+El admin ve qué quiso hacer la IA, con qué datos, y aprueba o rechaza.
+
+30. AuditLog de todas las acciones críticas
+Quién, qué, cuándo, antes/después.
+
+FASE 9 — Documentos y RAG (recién acá, si hace falta)
+
+31. Carga de documentos (PDF, DOCX, CSV)
+Storage + extracción de texto.
+
+32. Embeddings + pgvector
+Chunking, generación de embeddings, guardado.
+
+33. Conectar RAG al chat
+Búsqueda semántica antes de responder, combinada con las tools de datos dinámicos.
+
+FASE 10 — Presupuestos
+
+34. CRUD de presupuestos + generación de PDF
+35. Flujo de aprobación/envío al cliente
+
+FASE 11 — Pagos y planes (antes de lo que decía el doc original)
+
+36. Integrar MercadoPago (o cobro manual al principio)
+37. Modelo de Subscription y límites por plan
+38. Registro de consumo de IA por empresa (tokens, costo estimado) para controlar rentabilidad.
+
+FASE 12 — Analytics, WhatsApp, automatizaciones
+
+39. Dashboard de analytics (visitas, conversiones, preguntas frecuentes de la IA)
+40. Integración de WhatsApp (vía Twilio o 360dialog, con costos por conversación)
+41. Automatizaciones simples (recordatorios de reserva, follow-up a leads)
+
+FASE 13 — Endurecer para producción
+
+42. Tests de seguridad y multi-tenancy (los más críticos, prioritarios sobre el resto)
+43. Observabilidad (Sentry, logs, monitoreo de uptime)
+44. Rate limiting en endpoints sensibles
+45. Revisión general de permisos y company_id antes de sumar el segundo cliente real
+46. Deploy a producción (Vercel + Supabase + Cloudflare)
