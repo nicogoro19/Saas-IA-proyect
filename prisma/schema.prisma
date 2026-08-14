@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ──────────────────────────────
+// ENUMS
+// ──────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  SELLER
+  TECHNICIAN
+  CUSTOMER
+}
+
+// ──────────────────────────────
+// COMPANY — el "tenant". Todo lo demás cuelga de acá.
+// ──────────────────────────────
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique // usado en la URL de la página pública, ej: /empresa/mi-negocio
+  plan      String   @default("basico") // basico | profesional | premium
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  customers Customer[]
+
+  @@map("companies")
+}
+
+// ──────────────────────────────
+// USER — persona que usa el panel administrativo
+// ──────────────────────────────
+
+model User {
+  id         String   @id @default(uuid())
+  supabaseId String   @unique // id del usuario en Supabase Auth (auth.users.id)
+  email      String   @unique
+  name       String
+  role       Role     @default(ADMIN)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@map("users")
+}
+
+// ──────────────────────────────
+// CUSTOMER — cliente de la empresa (no necesariamente tiene login)
+// ──────────────────────────────
+
+model Customer {
+  id        String   @id @default(uuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@map("customers")
+}
